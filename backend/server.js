@@ -1,7 +1,24 @@
 const express = require("express");
 const cors = require("cors");
+const mysql = require("mysql2");
 
 const app = express();
+const db = mysql.createConnection({
+    host: "localhost",
+    user: "root",
+    password: "Mini@12345",
+    database: "mini_erp_crm"
+});
+
+
+db.connect((err)=>{
+    if(err){
+        console.log("MySQL Connection Failed", err);
+    }
+    else{
+        console.log("MySQL Connected Successfully");
+    }
+});
 
 app.use(cors());
 app.use(express.json());
@@ -41,12 +58,19 @@ res.send("Mini ERP CRM Backend Running");
 
 app.get("/customers",(req,res)=>{
 
-res.json(customers);
+db.query("SELECT * FROM customers",(err,result)=>{
+
+if(err){
+return res.status(500).json({
+message:"Database Error"
+});
+}
+
+res.json(result);
 
 });
 
-
-
+});
 
 // Add Customer
 
@@ -105,17 +129,47 @@ createdBy:"Admin"
 
 
 
-customers.push(customer);
+const sql = `
+INSERT INTO customers
+(name,mobile,email,business,gstNumber,type,address,city,state,status,followUpDate,notes,createdBy)
+VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+`;
+
+const values = [
+customer.name,
+customer.mobile,
+customer.email,
+customer.business,
+customer.gstNumber,
+customer.type,
+customer.address,
+customer.city,
+customer.state,
+customer.status,
+customer.followUpDate,
+customer.notes,
+customer.createdBy
+];
 
 
+db.query(sql,values,(err,result)=>{
 
-res.status(201).json({
+if(err){
+return res.status(500).json({
+message:"Customer Save Failed"
+});
+}
 
+res.json({
 message:"Customer Added Successfully",
-
-data:customer
+id:result.insertId
+});
 
 });
+
+
+
+
 
 
 });
@@ -185,18 +239,36 @@ data:customers[index]
 
 app.delete("/customers/:id",(req,res)=>{
 
-
-const id=Number(req.params.id);
-
+const id = Number(req.params.id);
 
 
-customers=
+const sql = "DELETE FROM customers WHERE id=?";
 
-customers.filter(
 
-c=>c.id!==id
+db.query(sql,[id],(err,result)=>{
 
-);
+
+if(err){
+
+return res.status(500).json({
+
+message:"Customer Delete Failed"
+
+});
+
+}
+
+
+
+if(result.affectedRows===0){
+
+return res.status(404).json({
+
+message:"Customer Not Found"
+
+});
+
+}
 
 
 
@@ -210,6 +282,7 @@ message:"Customer Deleted Successfully"
 });
 
 
+});
 
 
 
@@ -223,10 +296,19 @@ message:"Customer Deleted Successfully"
 
 app.get("/products",(req,res)=>{
 
-res.json(products);
+db.query("SELECT * FROM products",(err,result)=>{
+
+if(err){
+return res.status(500).json({
+message:"Database Error"
+});
+}
+
+res.json(result);
 
 });
 
+});
 
 
 
@@ -273,17 +355,40 @@ createdBy:"Admin"
 
 
 
-products.push(product);
+const sql = `
+INSERT INTO products
+(name,sku,category,price,stock,minimumStock,warehouseLocation,createdBy)
+VALUES (?,?,?,?,?,?,?,?)
+`;
+
+const values = [
+product.name,
+product.sku,
+product.category,
+product.price,
+product.stock,
+product.minimumStock,
+product.warehouseLocation,
+product.createdBy
+];
 
 
+db.query(sql,values,(err,result)=>{
 
-res.status(201).json({
+if(err){
+return res.status(500).json({
+message:"Product Save Failed"
+});
+}
 
+res.json({
 message:"Product Added Successfully",
-
-data:product
+id:result.insertId
+});
 
 });
+
+
 
 
 });
@@ -299,57 +404,55 @@ data:product
 
 app.put("/products/:id",(req,res)=>{
 
+const id = Number(req.params.id);
 
-const id=Number(req.params.id);
+const sql = `
+UPDATE products SET
+name=?,
+sku=?,
+category=?,
+price=?,
+stock=?,
+minimumStock=?,
+warehouseLocation=?
+WHERE id=?
+`;
+
+const values = [
+req.body.name,
+req.body.sku,
+req.body.category,
+req.body.price,
+req.body.stock,
+req.body.minimumStock,
+req.body.warehouseLocation,
+id
+];
 
 
+db.query(sql,values,(err,result)=>{
 
-const index=products.findIndex(
-
-p=>p.id===id
-
-);
-
-
-
-if(index===-1){
-
-return res.status(404).json({
-
-message:"Product Not Found"
-
+if(err){
+return res.status(500).json({
+message:"Product Update Failed"
 });
-
 }
 
 
-
-products[index]={
-
-...products[index],
-
-...req.body
-
-};
-
+if(result.affectedRows===0){
+return res.status(404).json({
+message:"Product Not Found"
+});
+}
 
 
 res.json({
-
-message:"Product Updated Successfully",
-
-data:products[index]
+message:"Product Updated Successfully"
+});
 
 });
 
-
 });
-
-
-
-
-
-
 
 
 // Delete Product
@@ -357,19 +460,30 @@ data:products[index]
 
 app.delete("/products/:id",(req,res)=>{
 
-
-const id=Number(req.params.id);
-
+const id = Number(req.params.id);
 
 
-products=
+const sql = "DELETE FROM products WHERE id=?";
 
-products.filter(
 
-p=>p.id!==id
+db.query(sql,[id],(err,result)=>{
 
-);
+if(err){
 
+return res.status(500).json({
+message:"Product Delete Failed"
+});
+
+}
+
+
+if(result.affectedRows===0){
+
+return res.status(404).json({
+message:"Product Not Found"
+});
+
+}
 
 
 res.json({
@@ -380,6 +494,10 @@ message:"Product Deleted Successfully"
 
 
 });
+
+
+});
+
 // ================= INVENTORY =================
 
 
@@ -387,10 +505,19 @@ message:"Product Deleted Successfully"
 
 app.get("/inventory",(req,res)=>{
 
-res.json(inventories);
+db.query("SELECT * FROM inventory",(err,result)=>{
+
+if(err){
+return res.status(500).json({
+message:"Database Error"
+});
+}
+
+res.json(result);
 
 });
 
+});
 
 
 
@@ -436,17 +563,39 @@ date:new Date()
 
 
 
-inventories.push(movement);
+const sql = `
+INSERT INTO inventory
+(product,quantity,movementType,reason,createdBy)
+VALUES (?,?,?,?,?)
+`;
+
+const values = [
+movement.product,
+movement.quantity,
+movement.movementType,
+movement.reason,
+movement.createdBy
+];
 
 
+db.query(sql,values,(err,result)=>{
 
-res.status(201).json({
+if(err){
+return res.status(500).json({
+message:"Inventory Save Failed"
+});
+}
 
+res.json({
 message:"Inventory Added Successfully",
-
-data:movement
+id:result.insertId
+});
 
 });
+
+
+
+
 
 
 });
@@ -519,18 +668,36 @@ data:inventories[index]
 
 app.delete("/inventory/:id",(req,res)=>{
 
-
-const id=Number(req.params.id);
-
+const id = Number(req.params.id);
 
 
-inventories=
+const sql = "DELETE FROM inventory WHERE id=?";
 
-inventories.filter(
 
-i=>i.id!==id
+db.query(sql,[id],(err,result)=>{
 
-);
+
+if(err){
+
+return res.status(500).json({
+
+message:"Inventory Delete Failed"
+
+});
+
+}
+
+
+
+if(result.affectedRows===0){
+
+return res.status(404).json({
+
+message:"Inventory Not Found"
+
+});
+
+}
 
 
 
@@ -544,8 +711,7 @@ message:"Inventory Deleted Successfully"
 });
 
 
-
-
+});
 
 
 
@@ -554,44 +720,41 @@ message:"Inventory Deleted Successfully"
 // ================= SALES CHALLAN =================
 
 
-
-
 // Get Sales
 
 app.get("/sales",(req,res)=>{
 
-res.json(sales);
+db.query("SELECT * FROM sales",(err,result)=>{
+
+if(err){
+return res.status(500).json({
+message:"Database Error"
+});
+}
+
+res.json(result);
+
+});
 
 });
 
 
 
 
-
-
-
 // Create Challan
-
 
 app.post("/sales",(req,res)=>{
 
 
 const {
-
 customerName,
-
 products:saleProducts,
-
 status
-
 }=req.body;
 
 
 
-
-
 if(!customerName || !saleProducts || saleProducts.length===0){
-
 
 return res.status(400).json({
 
@@ -599,169 +762,7 @@ message:"Customer and products required"
 
 });
 
-
 }
-
-
-
-
-
-
-
-// Check Stock
-
-if(status==="Confirmed"){
-
-
-
-for(let item of saleProducts){
-
-
-
-const productIndex = products.findIndex(
-
-p=>p.name===item.productName
-
-);
-
-
-
-if(productIndex===-1){
-
-
-return res.status(404).json({
-
-message:
-
-`${item.productName} Not Found`
-
-});
-
-
-}
-
-
-
-
-
-
-if(
-
-Number(products[productIndex].stock)
-
-<
-
-Number(item.quantity)
-
-){
-
-
-return res.status(400).json({
-
-message:
-
-`Insufficient Stock for ${item.productName}`
-
-});
-
-
-}
-
-
-
-}
-
-
-
-}
-
-
-
-
-
-
-
-
-// Reduce Stock + Create Inventory OUT Log
-
-
-if(status==="Confirmed"){
-
-
-
-saleProducts.forEach((item)=>{
-
-
-
-const productIndex = products.findIndex(
-
-p=>p.name===item.productName
-
-);
-
-
-
-
-
-products[productIndex].stock =
-
-Number(products[productIndex].stock)
-
--
-
-Number(item.quantity);
-
-
-
-
-
-
-inventories.push({
-
-
-id:inventoryId++,
-
-
-product:item.productName,
-
-
-movementType:"OUT",
-
-
-quantity:item.quantity,
-
-
-warehouseLocation:
-
-products[productIndex].warehouseLocation,
-
-
-reason:"Sales Challan",
-
-
-createdBy:"Sales",
-
-
-date:new Date()
-
-.toISOString()
-
-.split("T")[0]
-
-
-});
-
-
-
-});
-
-
-
-}
-
-
-
-
 
 
 
@@ -769,57 +770,31 @@ date:new Date()
 const sale={
 
 
-
-id:saleId++,
-
-
-
-challanNumber:
-
-"CH-"+Date.now(),
-
-
+challanNumber:"CH-"+Date.now(),
 
 
 customerName,
-
-
 
 
 products:saleProducts,
 
 
 
-
 totalQuantity:
-
 saleProducts.reduce(
-
 (sum,item)=>
-
 sum+Number(item.quantity),
-
 0
-
 ),
-
 
 
 
 totalAmount:
-
 saleProducts.reduce(
-
 (sum,item)=>
-
-sum+
-
-(Number(item.price)*Number(item.quantity)),
-
+sum+(Number(item.price)*Number(item.quantity)),
 0
-
 ),
-
 
 
 
@@ -827,19 +802,7 @@ status:status || "Draft",
 
 
 
-
-createdBy:"Sales",
-
-
-
-
-date:new Date()
-
-.toISOString()
-
-.split("T")[0]
-
-
+createdBy:"Sales"
 
 };
 
@@ -847,125 +810,65 @@ date:new Date()
 
 
 
-sales.push(sale);
+const sql = `
+INSERT INTO sales
+(challanNumber,customerName,products,totalQuantity,totalAmount,status,createdBy)
+VALUES (?,?,?,?,?,?,?)
+`;
+
+
+
+const values=[
+
+sale.challanNumber,
+
+sale.customerName,
+
+JSON.stringify(sale.products),
+
+sale.totalQuantity,
+
+sale.totalAmount,
+
+sale.status,
+
+sale.createdBy
+
+];
 
 
 
 
 
-res.status(201).json({
-
-message:"Challan Created Successfully",
-
-data:sale
-
-});
+db.query(sql,values,(err,result)=>{
 
 
+if(err){
 
-});
+return res.status(500).json({
 
-
-
-
-
-
-
-
-
-// Update Challan
-
-
-app.put("/sales/:id",(req,res)=>{
-
-
-const id=Number(req.params.id);
-
-
-
-const index=sales.findIndex(
-
-s=>s.id===id
-
-);
-
-
-
-if(index===-1){
-
-
-return res.status(404).json({
-
-message:"Challan Not Found"
+message:"Sales Save Failed"
 
 });
-
 
 }
 
 
 
-
-
-sales[index]={
-
-...sales[index],
-
-...req.body
-
-};
-
-
-
 res.json({
 
-message:"Challan Updated Successfully",
+message:"Challan Created Successfully",
 
-data:sales[index]
-
-});
-
+id:result.insertId
 
 });
 
 
 
-
-
-
-
-
-
-// Delete Challan
-
-
-app.delete("/sales/:id",(req,res)=>{
-
-
-const id=Number(req.params.id);
-
-
-
-sales=
-
-sales.filter(
-
-s=>s.id!==id
-
-);
-
-
-
-res.json({
-
-message:"Challan Deleted Successfully"
-
 });
 
 
 });
-
-
 
 
 
